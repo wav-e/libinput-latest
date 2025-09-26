@@ -40,6 +40,9 @@
  */
 #define TP_MAGIC_SLOWDOWN 0.2968 /* unitless factor */
 
+/* force apple acceleration curve */
+#define ACCEL_APPLE_CURVE 1
+
 struct touchpad_accelerator {
 	struct motion_filter base;
 
@@ -179,6 +182,8 @@ touchpad_accelerator_destroy(struct motion_filter *filter)
 	free(accel);
 }
 
+#if ACCEL_APPLE_CURVE == 0
+
 double
 touchpad_accel_profile_linear(struct motion_filter *filter,
 			      void *data,
@@ -267,6 +272,129 @@ touchpad_accel_profile_linear(struct motion_filter *filter,
 	factor *= accel_filter->speed_factor;
 	return factor * TP_MAGIC_SLOWDOWN;
 }
+#else
+
+#define FACTOR_POINTS 19
+
+/** factor at speed (gain) */
+static const double apple_factor[FACTOR_POINTS] =
+{
+	1.48837209302326,
+	1.53488372093023,
+	2.04651162790698,
+	2.6046511627907,
+	3.34883720930233,
+	4.7906976744186,
+	6.37209302325581,
+	7.34883720930233,
+	8.37209302325582,
+	9.11627906976744,
+	9.72093023255814,
+	10.093023255814,
+	10.2790697674419,
+	10.093023255814,
+	9.72093023255814,
+	9.30232558139535,
+	8.7906976744186,
+	7.95348837209302,
+	7.3953488372093,
+};
+
+/** sppeds in mm/s */
+static const double apple_speeds[FACTOR_POINTS] =
+{
+	0.0,
+	23.0547550432277,
+	47.5504322766571,
+	70.6051873198847,
+	92.2190201729107,
+	141.210374639769,
+	195.965417867435,
+	236.311239193084,
+	280.979827089337,
+	328.530259365994,
+	383.28530259366,
+	456.772334293948,
+	508.64553314121,
+	618.155619596542,
+	697.406340057637,
+	775.21613832853,
+	842.939481268012,
+	938.040345821326,
+	1000,
+};
+
+static double find_factor(double speed_in)
+{
+    int skipped = 0;
+    int index = 0;
+    int max = FACTOR_POINTS-1;
+    int min = 0;
+
+    index = FACTOR_POINTS/2;
+
+    /* find intersection */
+    while(1) {
+        if (speed_in > apple_speeds[index]) {
+            min = index;
+        } else {
+            max = index;
+        }
+
+        index = (max + min)/2;
+
+        if((max - min) > 1) {
+            skipped++;
+        } else {
+            break;
+        }
+    }
+
+    double y2 = apple_factor[index+1];
+    double y1 = apple_factor[index];
+    double x2 = apple_speeds[index+1];
+    double x1 = apple_speeds[index];
+    double k,b;
+
+    k = (y2-y1)/(x2-x1);
+    b = (y2 - k*x2);
+
+    return k*speed_in+b;
+}
+
+double
+touchpad_accel_profile_linear(struct motion_filter *filter,
+			      void *data,
+			      double speed_in, /* in device units/µs */
+			      uint64_t time)
+{
+	struct touchpad_accelerator *accel_filter =
+		(struct touchpad_accelerator *)filter;
+	const double threshold = accel_filter->threshold; /* mm/s */
+
+	const double baseline = apple_factor[0];
+
+	double factor; /* unitless */
+
+	/* Convert to mm/s because that's something one can understand */
+	speed_in = v_us2s(speed_in) * 25.4/accel_filter->dpi;
+
+	if (speed_in < 20.0) {
+		factor = min(baseline, 0.1 * speed_in);
+	/* up to the threshold, we keep factor 1, i.e. 1:1 movement */
+
+	} else {
+		factor = find_factor(speed_in);
+	}
+
+	/* adjust speed regulator to positive values from -1<spd<1 to 0<spd<2 */
+	factor *= (accel_filter->speed_factor);
+
+	/* custom magic slowdown (aka TP_MAGIC_SLOWDOWN) */
+	return factor * 0.05;
+}
+#endif
+
 
 static const struct motion_filter_interface accelerator_interface_touchpad = {
 	.type = LIBINPUT_CONFIG_ACCEL_PROFILE_ADAPTIVE,
