@@ -276,52 +276,57 @@ touchpad_accel_profile_linear(struct motion_filter *filter,
 
 #define FACTOR_POINTS 19
 
+#define ACCEL_MULT 1.0f
 /** factor at speed (gain) */
 static const double apple_factor[FACTOR_POINTS] =
 {
-	1.48837209302326,
-	1.53488372093023,
-	2.04651162790698,
-	2.6046511627907,
-	3.34883720930233,
-	4.7906976744186,
-	6.37209302325581,
-	7.34883720930233,
-	8.37209302325582,
-	9.11627906976744,
-	9.72093023255814,
-	10.093023255814,
-	10.2790697674419,
-	10.093023255814,
-	9.72093023255814,
-	9.30232558139535,
-	8.7906976744186,
-	7.95348837209302,
-	7.3953488372093,
+	1.48837209302326 * ACCEL_MULT,
+	1.53488372093023 * ACCEL_MULT,
+	2.04651162790698 * ACCEL_MULT,
+	2.6046511627907  * ACCEL_MULT,
+	3.34883720930233 * ACCEL_MULT,
+	4.7906976744186  * ACCEL_MULT,
+	6.37209302325581 * ACCEL_MULT,
+	7.34883720930233 * ACCEL_MULT,
+	8.37209302325582 * ACCEL_MULT,
+	9.11627906976744 * ACCEL_MULT,
+	9.72093023255814 * ACCEL_MULT,
+	10.093023255814  * ACCEL_MULT,
+	10.2790697674419 * ACCEL_MULT,
+	10.093023255814  * ACCEL_MULT,
+	9.72093023255814 * ACCEL_MULT,
+	9.30232558139535 * ACCEL_MULT,
+	8.7906976744186  * ACCEL_MULT,
+	7.95348837209302 * ACCEL_MULT,
+	7.3953488372093  * ACCEL_MULT,
 };
 
+//speed mult goodval 0.7
+//accel mult goodval 1.0
+
+#define SPEED_MULT 0.7f
 /** sppeds in mm/s */
 static const double apple_speeds[FACTOR_POINTS] =
 {
-	0.0,
-	23.0547550432277,
-	47.5504322766571,
-	70.6051873198847,
-	92.2190201729107,
-	141.210374639769,
-	195.965417867435,
-	236.311239193084,
-	280.979827089337,
-	328.530259365994,
-	383.28530259366,
-	456.772334293948,
-	508.64553314121,
-	618.155619596542,
-	697.406340057637,
-	775.21613832853,
-	842.939481268012,
-	938.040345821326,
-	1000,
+	0.0 * SPEED_MULT,
+	23.0547550432277 * SPEED_MULT,
+	47.5504322766571 * SPEED_MULT,
+	70.6051873198847 * SPEED_MULT,
+	92.2190201729107 * SPEED_MULT,
+	141.210374639769 * SPEED_MULT,
+	195.965417867435 * SPEED_MULT,
+	236.311239193084 * SPEED_MULT,
+	280.979827089337 * SPEED_MULT,
+	328.530259365994 * SPEED_MULT,
+	383.28530259366 * SPEED_MULT,
+	456.772334293948 * SPEED_MULT,
+	508.64553314121 * SPEED_MULT,
+	618.155619596542 * SPEED_MULT,
+	697.406340057637 * SPEED_MULT,
+	775.21613832853 * SPEED_MULT,
+	842.939481268012 * SPEED_MULT,
+	938.040345821326 * SPEED_MULT,
+	1000.0 * SPEED_MULT,
 };
 
 static double find_factor(double speed_in)
@@ -350,6 +355,14 @@ static double find_factor(double speed_in)
         }
     }
 
+#if 0
+#define COLOR_RED   "\x1b[31m"
+#define COLOR_GREEN "\x1b[32m"
+#define COLOR_RESET "\x1b[0m"
+	if ((index + 1) >= 12 ) {
+		printf(COLOR_RED "decelerate idx[%d]\n" COLOR_RESET, index);
+    }
+#endif
     double y2 = apple_factor[index+1];
     double y1 = apple_factor[index];
     double x2 = apple_speeds[index+1];
@@ -381,6 +394,7 @@ touchpad_accel_profile_linear(struct motion_filter *filter,
 
 	if (speed_in < 20.0) {
 		factor = min(baseline, 0.1 * speed_in);
+		// factor = speed_in;
 	/* up to the threshold, we keep factor 1, i.e. 1:1 movement */
 
 	} else {
@@ -391,7 +405,7 @@ touchpad_accel_profile_linear(struct motion_filter *filter,
 	factor *= (accel_filter->speed_factor);
 
 	/* custom magic slowdown (aka TP_MAGIC_SLOWDOWN) */
-	return factor * 0.05;
+	return factor * 0.10;
 }
 #endif
 
